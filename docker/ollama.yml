@@ -1,0 +1,16 @@
+# Ollama in its own container, for machines that don't already run it. Models are kept in the ollama-models volume.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: editroom-ollama
+    ports: ["127.0.0.1:11434:11434"]  # Editroom reaches it inside Docker; this is for you
+    environment:
+      OLLAMA_HOST: 0.0.0.0
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes: [ollama-models:/root/.ollama]
+    restart: unless-stopped
+  editroom:
+    depends_on: [ollama]
+
+volumes:
+  ollama-models:

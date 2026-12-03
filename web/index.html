@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editroom</title>
+<link rel="icon" href="/web/icon.svg">
+<link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="/web/editing.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="left">
+    <button id="projectsBtn" class="ghost" title="Projects">☰</button>
+    <span id="projectName" contenteditable="true" spellcheck="false">Editroom</span>
+    <span id="saveState"></span>
+  </div>
+  <div class="center"><span id="gpuBadge" class="badge" title="What this server runs on"></span></div>
+  <div class="right">
+    <button id="undoBtn" class="ghost" title="Undo (Ctrl+Z)">↶</button>
+    <button id="redoBtn" class="ghost" title="Redo (Ctrl+Shift+Z)">↷</button>
+    <button id="settingsBtn" class="ghost" title="Settings">⚙</button>
+    <button id="magicBtn" class="pill">✦ Magic</button>
+    <button id="exportBtn" class="pill primary">Export</button>
+  </div>
+</header>
+
+<main id="app">
+  <div class="split v" id="splitLeft" title="Drag to resize the media panel (double-click to reset)"></div>
+  <div class="split v" id="splitRight" title="Drag to resize the inspector (double-click to reset)"></div>
+  <div class="split" id="splitTop" title="Drag to resize the timeline (double-click to reset)"></div>
+  <section id="media" class="panel">
+    <div class="panel-head">
+      <span class="label">MEDIA</span>
+      <div class="tools">
+        <button id="addTextBtn" class="icon" title="Add text at the playhead">T</button>
+        <button id="addSolidBtn" class="icon" title="Add a solid at the playhead">■</button>
+        <button id="importBtn" class="icon" title="Import from a folder">⇩</button>
+        <label class="icon" title="Upload files from this computer">⇪<input id="uploadInput" type="file" multiple hidden></label>
+      </div>
+    </div>
+    <div id="srcMon" class="hidden">
+      <div class="srcScreen"><video id="srcVideo" playsinline preload="auto"></video><img id="srcImage" alt="" hidden><div id="srcAudio" hidden>♫</div></div>
+      <canvas id="srcBar" height="22" title="Click or drag to move through the file; the light band is what will be used"></canvas>
+      <div class="srcCtl">
+        <button id="srcPlay" class="ghost" title="Play / pause the preview">▶</button>
+        <span id="srcTime" class="mono">0:00.0</span>
+        <span class="spacer"></span>
+        <button id="srcIn" class="ghost text" title="Mark in here (I while the mouse is over the preview)">In</button>
+        <button id="srcOut" class="ghost text" title="Mark out here (O while the mouse is over the preview)">Out</button>
+        <button id="srcClear" class="ghost text" title="Clear the in and out marks">Clear</button>
+        <span class="brk"></span>
+        <button id="srcInsert" class="ghost text" title="Insert at the playhead on the targeted tracks (,): later clips move along">Insert</button>
+        <button id="srcOver" class="ghost text" title="Overwrite at the playhead on the targeted tracks (.)">Overwrite</button>
+        <span id="srcDrag" draggable="true" title="Drag the marked part onto the timeline">⠿</span>
+        <span class="spacer"></span>
+        <button id="srcClose" class="ghost" title="Close the preview">✕</button>
+      </div>
+      <div id="srcName" class="dim"></div>
+      <div class="split h" id="splitSrc" title="Drag to resize the preview (double-click to reset)"></div>
+    </div>
+    <div class="searchRow">
+      <input id="search" type="search" placeholder="Search: what's in it or what's said" autocomplete="off">
+      <input id="thumbSize" type="range" min="70" max="260" step="2" title="Thumbnail size">
+    </div>
+    <div id="mediaGrid"></div>
+    <div id="dropHint">Drop files to upload</div>
+  </section>
+
+  <section id="viewerWrap">
+    <div id="viewer">
+      <canvas id="screen"></canvas>
+      <div id="viewerNote"></div>
+    </div>
+    <div id="transport">
+      <div class="tc"><span id="timecode">00:00:00:00</span><span id="duration">/ 00:00:00:00</span></div>
+      <div class="buttons">
+        <button id="toStart" class="ghost" title="Start (Home)">⏮</button>
+        <button id="stepBack" class="ghost" title="Back a frame (←)">◂</button>
+        <button id="playBtn" class="play" title="Play (Space)">▶</button>
+        <button id="stepFwd" class="ghost" title="Forward a frame (→)">▸</button>
+        <button id="toEnd" class="ghost" title="End (End)">⏭</button>
+      </div>
+      <div class="right">
+        <canvas id="meter" width="120" height="18" title="Sound level, left and right (peak, dBFS)"></canvas>
+        <button id="loopBtn" class="ghost toggle" title="Loop (L)">⟲</button>
+        <select id="previewQuality" title="Preview size"><option value="1">Full</option><option value="0.5" selected>Half</option><option value="0.25">Quarter</option></select>
+        <button id="fullBtn" class="ghost" title="Full screen">⛶</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="inspector" class="panel">
+    <div id="inspTabs" role="tablist">
+      <button data-tab="project" title="The project's settings">Project</button>
+      <button data-tab="media" title="The selected clip or media item">Media</button>
+      <button data-tab="effects" title="Video and audio effects: drag one onto a clip">Effects</button>
+      <button data-tab="transitions" title="Transitions: drag one onto a cut">Transitions</button>
+    </div>
+    <div id="inspBody"></div>
+  </section>
+
+  <section id="timelineWrap">
+    <div id="tlTools">
+      <button id="selectTool" class="ghost tool on" title="Select (A)">➤</button>
+      <button id="bladeTool" class="ghost tool" title="Blade (B)">✂</button>
+      <button id="splitBtn" class="ghost text" title="Split at playhead (S)">Split</button>
+      <button id="deleteBtn" class="ghost text" title="Delete (Del); Shift+Del closes the gap">Delete</button>
+      <button id="markerBtn" class="ghost text" title="Marker (M)">Marker</button>
+      <span class="spacer"></span>
+      <button id="snapBtn" class="ghost text toggle on" title="Snap (N)">Snap</button>
+      <button id="rippleBtn" class="ghost text toggle" title="Ripple edits close gaps">Ripple</button>
+      <button id="zoomFit" class="ghost" title="Zoom to fit (Shift+Z)">↔</button>
+    </div>
+    <div id="timeline">
+      <div id="trackHeads"></div>
+      <div id="tlCanvasWrap"><canvas id="tl"></canvas></div>
+      <div id="tlVScroll" title="Scroll the tracks"><div></div></div>
+    </div>
+  </section>
+</main>
+
+<div id="magicPop" class="pop hidden">
+  <div class="pop-head"><span>✦ Magic</span><span id="magicEngine" class="dim"></span></div>
+  <div id="mentionBox">
+    <textarea id="magicInput" rows="3" placeholder="Say what you want. Mention a clip with @ or the playhead with @playhead.&#10;e.g. A 30 second montage of the best moments, cut to the beat, Film print look, vertical"></textarea>
+    <div id="mentionList" class="hidden"></div>
+  </div>
+  <div class="pop-foot">
+    <span id="magicStatus" class="dim"></span>
+    <button id="magicGo" class="pill primary">Make it</button>
+  </div>
+  <div id="magicNote" class="hidden"></div>
+  <div id="magicHistory"></div>
+</div>
+
+<div id="modal" class="hidden"><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script type="module" src="/web/js/main.js"></script>
+</body>
+</html>

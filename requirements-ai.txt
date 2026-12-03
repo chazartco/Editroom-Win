@@ -1,0 +1,11 @@
+# Local AI on the GPU. Install PyTorch with CUDA first (scripts/install.ps1 does this):
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+faster-whisper>=1.1        # speech, on CUDA through CTranslate2 (Windows / Linux x86)
+nvidia-cublas-cu12         # the CUDA libraries CTranslate2 needs on Windows
+nvidia-cudnn-cu12>=9,<10
+transformers>=4.45         # Whisper on PyTorch, where CTranslate2 has no GPU build (DGX Spark, ARM64)
+accelerate>=0.33
+open_clip_torch>=2.26      # SigLIP scene tags
+timm>=1.0
+# Claude for Magic (Settings › Service › Claude)
+anthropic>=1

@@ -1,0 +1,36 @@
+# Editroom in its own container. The start scripts add the GPU and, if you don't have Ollama running, an
+# Ollama container (docker/*.yml). By hand:  docker compose up -d --build   then open http://localhost:7860
+name: editroom
+services:
+  editroom:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: editroom:local
+    container_name: editroom
+    ports: ["${EDITROOM_BIND:-127.0.0.1}:${EDITROOM_PORT:-7860}:7860"]  # start with -Lan / --lan to open it to your network
+    environment:
+      # "auto" finds Ollama: its own container, the one on this machine, or the Docker host.
+      # Point it at another machine (e.g. a DGX Spark) with EDITROOM_LLM_URL=http://<ip>:11434
+      EDITROOM_LLM_URL: ${EDITROOM_LLM_URL:-auto}
+      # Text model to use; "auto" picks from a known list. Set in .env to use one you already have.
+      EDITROOM_LLM_MODEL: ${EDITROOM_LLM_MODEL:-auto}
+      # API keys, from .env (see .env.example). Kept in memory only; they win over keys typed in Settings.
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
+      LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
+      OPENAI_COMPAT_API_KEY: ${OPENAI_COMPAT_API_KEY:-}
+    volumes:
+      - ${MEDIA:-./media}:/media           # your footage (read in place)
+      - ${EXPORTS:-./exports}:/data/exports # finished videos land here on your disk
+      - editroom-data:/data                # projects and caches
+      - editroom-models:/models            # Whisper and SigLIP weights, downloaded once
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+
+volumes:
+  editroom-data:
+  editroom-models:

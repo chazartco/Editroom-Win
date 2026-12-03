@@ -1,18 +1,33 @@
-.DS_Store
-xcuserdata/
-DerivedData/
-build/
-*.xcuserstate
-.claude/
+# Python
+.venv/
+bin/
+__pycache__/
+*.pyc
 
-# Never commit personal AI or API settings
-.mcp.json
-.codex/
-claude_desktop_config.json
+# Secrets and local settings: never committed. .env.example (no real values) is.
 .env
 .env.*
-*.pem
-*.p12
-*.key
-secrets*
-dist/
+!.env.example
+*.env
+settings.json
+settings*.json
+claude_desktop_config.json*
+
+# Backups and temporary copies
+*.bak
+*.bak-*
+*.backup
+*backup*
+*.orig
+*.tmp
+backups/
+backup/
+
+# Claude Code's local files
+.claude/
+
+# Your media and exports stay on your machine
+exports/*
+!exports/.keep
+media/*
+!media/.keep

@@ -1,0 +1,11 @@
+# Editroom server (everything except the GPU AI models)
+fastapi>=0.115
+starlette>=0.40
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+httpx>=0.27
+numpy>=1.26
+opencv-python-headless>=4.9,<5
+pillow>=10
+# Claude Desktop bridge
+mcp>=1.10,<2
