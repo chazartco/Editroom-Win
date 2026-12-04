@@ -1,3 +1,11 @@
+
+
+https://github.com/user-attachments/assets/2a192dd6-c465-4d30-8dfe-c070538cef57
+
+
+
+https://github.com/user-attachments/assets/618eb21f-1aeb-42f0-8152-8681a1be4601
+
 # Editroom for Windows, Linux and the web
 
 A video editor that runs in your browser, with the heavy lifting (decoding, AI, export) on your own machine in Docker.
