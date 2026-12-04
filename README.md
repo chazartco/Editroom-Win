@@ -13,6 +13,15 @@ curves, styled titles, captions, thumbnails, ElevenLabs voiceovers and music, an
 New here? [How to run Editroom.md](How%20to%20run%20Editroom.md) is a step-by-step guide from phone clips to a
 finished video.
 
+## See it
+
+[![Editroom x Claude: a 45-second promo that Claude made and edited in Editroom (click to play)](docs/editroom-claude-promo.jpg)](docs/editroom-claude-promo.mp4)
+
+**[▶ Watch the 45-second promo](docs/editroom-claude-promo.mp4)**: Claude, connected to Editroom from Claude Desktop, was
+given one prompt and an empty project. It generated the shots (Leonardo.ai), voiceover and music (ElevenLabs), then cut this promo itself on
+Editroom's timeline: clips, titles, transitions, and music that ducks under the voice. No auto-edit, and every step stays
+editable by hand.
+
 ## What it does
 
 **Editing by hand** (Premiere-style, no AI needed)
