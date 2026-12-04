@@ -15,9 +15,9 @@ finished video.
 
 ## See it
 
-[![Editroom x Claude: a 45-second promo that Claude made and edited in Editroom (click to play)](docs/editroom-claude-promo.jpg)](docs/editroom-claude-promo.mp4)
+[![Editroom x Claude: a 45-second promo that Claude made and edited in Editroom (click to play)](docs/editroom-claude-promo.jpg)](docs/editroom-claude-promo.mp4?raw=true)
 
-**[▶ Watch the 45-second promo](docs/editroom-claude-promo.mp4)**: Claude, connected to Editroom from Claude Desktop, was
+**[▶ Watch the 45-second promo](docs/editroom-claude-promo.mp4?raw=true)**: Claude, connected to Editroom from Claude Desktop, was
 given one prompt and an empty project. It generated the shots (Leonardo.ai), voiceover and music (ElevenLabs), then cut this promo itself on
 Editroom's timeline: clips, titles, transitions, and music that ducks under the voice. No auto-edit, and every step stays
 editable by hand.
