@@ -1,11 +1,3 @@
-
-
-https://github.com/user-attachments/assets/2a192dd6-c465-4d30-8dfe-c070538cef57
-
-
-
-https://github.com/user-attachments/assets/618eb21f-1aeb-42f0-8152-8681a1be4601
-
 # Editroom for Windows, Linux and the web
 
 A video editor that runs in your browser, with the heavy lifting (decoding, AI, export) on your own machine in Docker.
@@ -23,9 +15,9 @@ finished video.
 
 ## See it
 
-[![Editroom x Claude: a 45-second promo that Claude made and edited in Editroom (click to play)](docs/editroom-claude-promo.jpg)](docs/editroom-claude-promo.mp4?raw=true)
+https://github.com/user-attachments/assets/2a192dd6-c465-4d30-8dfe-c070538cef57
 
-**[▶ Watch the 45-second promo](docs/editroom-claude-promo.mp4?raw=true)**: Claude, connected to Editroom from Claude Desktop, was
+**The 45-second promo above was made by Claude** ([download it](docs/editroom-claude-promo.mp4?raw=true)). Claude, connected to Editroom from Claude Desktop, was
 given one prompt and an empty project. It generated the shots (Leonardo.ai), voiceover and music (ElevenLabs), then cut this promo itself on
 Editroom's timeline: clips, titles, transitions, and music that ducks under the voice. No auto-edit, and every step stays
 editable by hand.
