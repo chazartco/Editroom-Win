@@ -158,6 +158,7 @@ export async function importDialog() {
 export function added(r) {
   const p = P();
   for (const a of r.added || []) if (!p.assets.some(x => x.id === a.id)) p.assets.push(a);
+  if (r.modified) p.modified = r.modified;  // this copy now includes them (see save)
   if (r.errors?.length) toast(r.errors.join(' · '), 6000);
   else if (r.added?.length) toast(`Added ${r.added.length} file${r.added.length > 1 ? 's' : ''}. Transcripts, tags and shot analysis run in the background.`);
   render();

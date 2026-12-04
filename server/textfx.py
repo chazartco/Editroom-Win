@@ -304,8 +304,9 @@ def _ease(t: str, d: float) -> str:
 
 def anim_scale(name: str | None, t: str, clip_dur: float) -> str | None:
     if name == "pop":
-        k = f"clip(({t})/0.35,0,1)"
-        return f"if(lt({k},0.6),0.4+0.75*{k}/0.6,1.15-0.15*({k}-0.6)/0.4)"
+        # Grows from 40 % with a soft overshoot (ease-out-back, about 6 % over) and settles, all in one smooth curve.
+        q = f"(clip(({t})/0.45,0,1)-1)"
+        return f"(0.4+0.6*(1+2.70158*pow({q},3)+1.70158*pow({q},2)))"
     if name == "zoom":
         return f"(1+0.1*clip(({t})/{max(0.1, clip_dur):.4f},0,1))"
     return None
@@ -317,11 +318,11 @@ def anim_offset(name: str | None, t: str, W: float, H: float) -> tuple[str, str]
     if name == "slide_up":
         return "0", f"(1-{e})*{0.08 * H:.2f}"
     if name == "slide_down":
-        return "0", f"-(1-{e})*{0.08 * H:.2f}"
+        return "0", f"(-1)*(1-{e})*{0.08 * H:.2f}"  # (FFmpeg can't read a minus straight before a bracket)
     if name == "slide_left":
         return f"(1-{e})*{0.12 * W:.2f}", "0"
     if name == "slide_right":
-        return f"-(1-{e})*{0.12 * W:.2f}", "0"
+        return f"(-1)*(1-{e})*{0.12 * W:.2f}", "0"
     return "0", "0"
 
 

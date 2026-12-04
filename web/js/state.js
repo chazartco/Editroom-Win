@@ -114,7 +114,11 @@ export async function save() {
   S.dirty = false;
   emit('saveState', 'Saving…');
   try {
-    await api.put(`/api/projects/${S.pid}`, S.project);
+    const r = await api.put(`/api/projects/${S.pid}`, S.project);
+    // The server keeps media imported since this copy was loaded (an agent's upload, say): take it in, and remember
+    // which version this now is, so a later save can tell new media from media removed here.
+    if (r?.kept?.length) { for (const a of r.kept) if (!S.project.assets.some(x => x.id === a.id)) S.project.assets.push(a); emit('assets'); }
+    if (r?.modified) S.project.modified = r.modified;
     emit('saveState', 'Saved');
   } catch (e) {
     S.dirty = true;

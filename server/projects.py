@@ -65,8 +65,38 @@ def load(pid: str) -> dict:
     return json.loads(p.read_text("utf-8"))
 
 
+def now() -> str:
+    return dt.datetime.now().isoformat(timespec="microseconds")
+
+
+def keep_new_media(project: dict) -> list[dict]:
+    """A whole project sent back to be saved (by the editor or an agent) was loaded at some point; media imported since
+    then isn't in it. Without this, saving that older copy dropped the new media: an upload while Claude was making a
+    voiceover vanished when the voiceover was saved. Media added after the copy's `modified` time is kept (media
+    removed in the copy was there when it was loaded, so it stays removed). Returns the media it kept."""
+    base = project.get("modified")
+    try:
+        stored = load(project["id"])
+    except (FileNotFoundError, ValueError):
+        return []
+    if not base:
+        return []
+    base_t = _when(base)
+    have = {a["id"] for a in project.get("assets", [])}
+    kept = [a for a in stored.get("assets", []) if a["id"] not in have and a.get("added") and _when(a["added"]) > base_t]
+    project.setdefault("assets", []).extend(kept)
+    return kept
+
+
+def _when(s: str) -> dt.datetime:
+    try:
+        return dt.datetime.fromisoformat(s)
+    except ValueError:
+        return dt.datetime.min
+
+
 def save(project: dict) -> dict:
-    project["modified"] = dt.datetime.now().isoformat()
+    project["modified"] = now()
     with _lock:
         p = path(project["id"])
         tmp = p.with_suffix(".tmp")

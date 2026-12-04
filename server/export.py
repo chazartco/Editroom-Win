@@ -148,6 +148,26 @@ def _even(x: float) -> int:
     return max(2, int(round(x / 2)) * 2)
 
 
+def _placed(w: int, h: int, r: str, cx: str, cy: str, W: int, H: int, fps: float) -> list[str]:
+    """Filters that draw a w×h layer scaled by r about its centre at (cx, cy) on a W×H frame, to a fraction of a pixel
+    (then laid over at 0,0). Expressions use T, seconds into this piece. Scaling to whole, even sizes and placing at
+    whole pixels each frame made slow zooms and moving titles step; perspective maps the corners exactly (bicubic).
+    The layer gets a transparent border first, so what lies outside it samples as clear."""
+    cw, ch = _even(max(W, w + 4)), _even(max(H, h + 4))
+    tt = f"((in-1)/{fps:g})"  # perspective counts frames from 1
+    sub_t = lambda e: re.sub(r"\bT\b", tt, e)
+    r, cx, cy = sub_t(r), sub_t(cx), sub_t(cy)
+    X = f"({cx})-{w / 2:.3f}*({r})"
+    Y = f"({cy})-{h / 2:.3f}*({r})"
+    xs = [f"{X}+{u - 2}*({r})" for u in (0, cw)]
+    ys = [f"{Y}+{v - 2}*({r})" for v in (0, ch)]
+    corners = {"x0": xs[0], "y0": ys[0], "x1": xs[1], "y1": ys[0], "x2": xs[0], "y2": ys[1], "x3": xs[1], "y3": ys[1]}
+    persp = ":".join(f"{k}='{v}'" for k, v in corners.items())
+    return [f"pad={cw}:{ch}:2:2:color=black@0",
+            f"perspective={persp}:sense=destination:eval=frame:interpolation=cubic",
+            f"crop={W}:{H}:0:0"]
+
+
 STILLS = sub("stills")
 
 
@@ -207,9 +227,7 @@ def build_chunk(p: dict, t0: float, t1: float, W: int, H: int, fps: float, fill:
         local = a - t0
         label = f"c{n}"
         chain: list[str] = []
-        # Steps that change the picture's size every frame (a moving zoom, popping text) go last: filters such as fade
-        # need one size for the whole stream.
-        late: list[str] = []
+        motion: dict | None = None  # a layer that moves or grows: {"r", "cx", "cy"} expressions in T (see _placed)
         asset = projects.asset(p, c.get("assetID"))
         speed = float(c.get("speed") or 1.0)
         if c["kind"] in ("video", "image"):
@@ -262,20 +280,19 @@ def build_chunk(p: dict, t0: float, t1: float, W: int, H: int, fps: float, fill:
             fw, fh = _fit({"width": cw_, "height": ch_} if asset.get("width") else None, W, H, fill)
             moving = bool(tr.get("to"))  # (a transition through a shape then falls back to a fade: its mask needs one size)
             if moving:
-                # Zoom/pan over the clip: k runs 0..1 across the clip. In scale, t starts at this piece's start (a);
-                # in overlay it's the chunk's time (from t0).
+                # Zoom/pan over the clip: k runs 0..1 across the clip (T is seconds into this piece, which starts at a).
+                # Down to the largest size the move reaches once (so grading and fades don't run on a 4K source), then
+                # placed each frame to a fraction of a pixel (_placed).
                 s0, x0, y0 = layouts.frame_at(tr, 0)
                 s1, x1, y1 = layouts.frame_at(tr, 1)
-                k_here = f"clip(({a - c['start']:.4f}+t)/{c['duration']:.4f},0,1)"
-                k_over = f"clip((t-{c['start'] - t0:.4f})/{c['duration']:.4f},0,1)"
-                S = lambda k: f"({s0:.5f}+({s1 - s0:.5f})*{k})"
-                # Down to the largest size the move reaches once (so grading and fades don't run on a 4K source), then
-                # the size for each frame at the end.
-                chain.append(f"scale={_even(fw * max(s0, s1))}:{_even(fh * max(s0, s1))}:flags=bicubic")
-                late.append(f"scale=w='2*trunc({fw:.3f}*{S(k_here)}/2)':h='2*trunc({fh:.3f}*{S(k_here)}/2)':eval=frame:flags=bicubic")
-                x = f"'{W / 2:.3f}+({x0:.5f}+({x1 - x0:.5f})*{k_over})*{W}-w/2" + (f"+{focus:.4f}*max(w-{W},0)/2" if fill else "") + "'"
-                y = f"'{H / 2:.3f}+({y0:.5f}+({y1 - y0:.5f})*{k_over})*{H}-h/2'"
+                k = f"clip(({a - c['start']:.4f}+T)/{c['duration']:.4f},0,1)"
+                S = f"({s0:.5f}+({s1 - s0:.5f})*{k})"
                 w, h = _even(fw * max(s0, s1)), _even(fh * max(s0, s1))
+                chain.append(f"scale={w}:{h}:flags=lanczos")
+                motion = {"r": f"{fw:.3f}*{S}/{w}",
+                          "cx": f"{W / 2:.3f}+({x0:.5f}+({x1 - x0:.5f})*{k})*{W}"
+                                + (f"+{focus:.4f}*max({fw:.3f}*{S}-{W},0)/2" if fill else ""),
+                          "cy": f"{H / 2:.3f}+({y0:.5f}+({y1 - y0:.5f})*{k})*{H}"}
             else:
                 sc = float(tr.get("scale", 1.0))
                 w, h = _even(fw * sc), _even(fh * sc)
@@ -305,20 +322,15 @@ def build_chunk(p: dict, t0: float, t1: float, W: int, H: int, fps: float, fill:
             inputs.append(["-loop", "1", "-framerate", f"{fps:g}", "-t", f"{span + 0.1:.4f}", "-i", img])
             chain.append(f"[{idx}:v]trim=duration={span:.4f},setpts=PTS-STARTPTS")
             anim = (c.get("text") or {}).get("animation")
-            here = f"({a - c['start']:.4f}+t)"   # seconds into the clip, inside this piece
-            over = f"(t-{c['start'] - t0:.4f})"  # the same, in the overlay (chunk time)
+            here = f"({a - c['start']:.4f}+T)"  # seconds into the clip (T: into this piece)
             sc = textfx.anim_scale(anim, here, c["duration"])
-            dx, dy = textfx.anim_offset(anim, over, W, H)
-            if sc:
-                late.append(f"scale=w='max(2,2*trunc({iw}*{sc}/2))':h='max(2,2*trunc({ih}*{sc}/2))':eval=frame")
+            dx, dy = textfx.anim_offset(anim, here, W, H)
             chain.append("format=yuva420p")
             w, h = iw, ih
+            x, y = left, top
             if sc or dx != "0" or dy != "0":
-                cx, cy = left + iw / 2, top + ih / 2  # grows and slides about its centre
-                x = f"'{cx:.2f}-w/2+{dx}'"
-                y = f"'{cy:.2f}-h/2+{dy}'"
-            else:
-                x, y = left, top
+                # Grows and slides about its centre, placed to a fraction of a pixel.
+                motion = {"r": sc or "1", "cx": f"{left + iw / 2:.3f}+({dx})", "cy": f"{top + ih / 2:.3f}+({dy})"}
         else:
             continue
         # Fades and transitions, in this piece's own time (the piece never starts or ends inside one).
@@ -334,7 +346,7 @@ def build_chunk(p: dict, t0: float, t1: float, W: int, H: int, fps: float, fill:
         starts_here = bool(t) and c["start"] >= t0 - 1e-6
         tname, tk = (t or {}).get("kind") or "", fx.kind_of(t)
         spec = fx.TRANSITIONS.get(tname, {})
-        steady = not late and not isinstance(x, str)  # a shape or zoom needs a steady size and place
+        steady = motion is None  # a shape needs a steady size and place
         masked = starts_here and tk == "mask" and li > 0 and steady
         into = max(0.0, a - (c["start"] - li))  # how far into the transition this piece starts (a still mid-way, say)
         if starts_here:
@@ -343,21 +355,20 @@ def build_chunk(p: dict, t0: float, t1: float, W: int, H: int, fps: float, fill:
                 chain.append(f"fade=t=in:st={clip_local_start:.4f}:d={d / 2:.4f}:alpha=1")
             elif li > 0 and (tk in ("fade", "zoom") or (tk == "mask" and not masked)):
                 chain.append(f"fade=t=in:st=0:d={li:.4f}:alpha=1")
-            if tk == "zoom" and li > 0 and steady:
-                # Grows (or settles) about its centre over the lead-in.
+            if tk in ("zoom", "slide") and li > 0 and motion is None:
+                motion = {"r": "1", "cx": f"{x + w / 2:.3f}", "cy": f"{y + h / 2:.3f}"}
+            e = f"(1-pow(1-clip((T+{into:.4f})/{li:.4f},0,1),3))" if li > 0 else "1"  # ease over the lead-in
+            if tk == "zoom" and motion:
+                # Grows (or settles) about its centre over the lead-in, on top of any move of its own.
                 z0 = float(spec.get("from", 0.6))
-                e = f"(1-pow(1-clip((t+{into:.4f})/{li:.4f},0,1),3))"
-                sz = f"({z0:.3f}+({1 - z0:.3f})*{e})"
-                late.append(f"scale=w='max(2,2*trunc({w}*{sz}/2))':h='max(2,2*trunc({h}*{sz}/2))':eval=frame")
-                x, y = f"'{x + w / 2:.2f}-w/2'", f"'{y + h / 2:.2f}-h/2'"
-            if tk == "slide" and li > 0:
-                # Moves in from a side over the lead-in (in the overlay's time, which starts at the chunk).
-                e = f"(1-pow(1-clip((t-{local:.4f}+{into:.4f})/{li:.4f},0,1),3))"
-                bx = x[1:-1] if isinstance(x, str) else f"{x:.2f}"
-                by = y[1:-1] if isinstance(y, str) else f"{y:.2f}"
-                x = f"'{bx}+{spec['dx']}*(1-{e})*{W}'"
-                y = f"'{by}+{spec['dy']}*(1-{e})*{H}'"
-        chain += late
+                motion["r"] = f"({motion['r']})*({z0:.3f}+({1 - z0:.3f})*{e})"
+            if tk == "slide" and motion:
+                # Moves in from a side over the lead-in.
+                motion["cx"] = f"{motion['cx']}+{spec['dx']}*(1-{e})*{W}"
+                motion["cy"] = f"{motion['cy']}+{spec['dy']}*(1-{e})*{H}"
+        if motion:
+            chain += _placed(w, h, motion["r"], motion["cx"], motion["cy"], W, H, fps)
+            x = y = 0
         chain.append(f"setpts=PTS+{local:.4f}/TB")
         graph.append(",".join(chain) + f"[{label}]")
         if masked:
@@ -365,13 +376,15 @@ def build_chunk(p: dict, t0: float, t1: float, W: int, H: int, fps: float, fill:
             # the incoming clip's alpha.
             mw, mh = max(2, _even(w / 2)), max(2, _even(h / 2))  # half size: smooth edges, quick
             expr = re.sub(r"\bP\b", f"clip((T+{into:.4f})/{li:.4f},0,1)", spec["mask"])  # P alone (not the P of PI)
-            graph.append(f"color=c=black:s={mw}x{mh}:r={fps:g}:d={li:.4f},format=gray,geq=lum='255*({expr})',scale={w}:{h},"
-                         f"tpad=stop_mode=clone:stop_duration={max(0.0, span - li) + 0.1:.4f},trim=duration={span:.4f},"
+            # The shape runs for what's left of the lead-in; after it the clip is fully shown (solid white, not the
+            # last drawn frame held: that one is a frame short of open, which left an iris's corners black for good).
+            md = max(1 / fps, li - into)
+            graph.append(f"color=c=black:s={mw}x{mh}:r={fps:g}:d={md:.4f},format=gray,geq=lum='255*({expr})',scale={w}:{h},"
+                         f"tpad=stop_mode=add:color=white:stop_duration={max(0.0, span - md) + 0.1:.4f},trim=duration={span:.4f},"
                          f"setpts=PTS+{local:.4f}/TB[wm{n}]")
             graph.append(f"[{label}][wm{n}]alphamerge[{label}w]")
             label = f"{label}w"
-        pos = lambda v: v if isinstance(v, str) else f"{v:.1f}"  # a moving frame's position is an expression
-        graph.append(f"[{cur}][{label}]overlay=x={pos(x)}:y={pos(y)}:eval=frame:eof_action=pass:format=auto[v{n}]")
+        graph.append(f"[{cur}][{label}]overlay=x={x:.1f}:y={y:.1f}:eof_action=pass:format=auto[v{n}]")
         cur = f"v{n}"
         if starts_here and tname in ("dipToWhite", "flash"):
             # Through white: a white layer rises to full at the cut and falls away (a flash: fast up, slower down).

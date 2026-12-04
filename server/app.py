@@ -205,8 +205,9 @@ def put_project(pid: str, project: dict = Body(...)):
     for a in project.get("assets", []):
         a.pop("status", None)
         a.pop("missing", None)
+    kept = projects.keep_new_media(project)
     projects.save(project)
-    return {"ok": True, "modified": project["modified"]}
+    return {"ok": True, "modified": project["modified"], "kept": [dict(a, status=asset_status(a)) for a in kept]}
 
 
 @app.delete("/api/projects/{pid}")
@@ -242,13 +243,14 @@ def _import(pid: str, paths: list[str]) -> dict:
         except Exception as e:
             errors.append(f"{Path(path).name}: {e}")
             continue
+        a["added"] = projects.now()  # (a save from an older copy of the project keeps it: see put_project)
         p["assets"].append(a)
         have.add(full)
         added.append(a)
     projects.save(p)
     for a in added:
         study(a, urgent=True)
-    return {"added": [dict(a, status=asset_status(a)) for a in added], "errors": errors}
+    return {"added": [dict(a, status=asset_status(a)) for a in added], "errors": errors, "modified": p["modified"]}
 
 
 @app.post("/api/projects/{pid}/import")
